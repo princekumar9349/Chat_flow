@@ -1,0 +1,137 @@
+                        ┌───────────────────────────┐
+                        │     User Sends Message     │
+                        │         "Hi", etc.         │
+                        └──────────────┬────────────┘
+                                       │
+                                       ▼
+                        ┌───────────────────────────┐
+                        │   Webhook (One URL Only)  │
+                        │      / Flask Server       │
+                        └──────────────┬────────────┘
+                                       │
+                          Session Start│
+                                       ▼
+                        ┌───────────────────────────┐
+                        │  Show Doctor Selection    │
+                        │   1..10 (from DOCTORS)    │
+                        └──────────────┬────────────┘
+                                       │
+                                       ▼
+                   ┌───────────────────────────────┐
+                   │ User Selects Specific Doctor   │
+                   │   (number or name match)       │
+                   └────────────────┬────────────────┘
+                                    │
+                                    ▼
+                ┌─────────────────────────────────────────┐
+                │  Load Doctor Details from DOCTORS dict  │
+                │  (token, phone_id, sheet_id, slots...)  │
+                └─────────────────────────┬──────────────┘
+                                          │
+                                          ▼
+                      ┌────────────────────────────────┐
+                      │  ALL next messages are sent     │
+                      │  FROM this Doctor’s WhatsApp    │
+                      └─────────────────┬───────────────┘
+                                        │
+                                        ▼
+                     ┌──────────────────────────────────┐
+                     │ Ask for Date (today or YYYY-MM-DD)│
+                     └──────────────────┬─────────────────┘
+                                        │
+                                        ▼
+              ┌─────────────────────────────────────────────────┐
+              │ Check Google Sheet for that Doctor              │
+              │ Count bookings per slot on selected date        │
+              └─────────────────────────────┬───────────────────┘
+                                            │
+                         ● Slot capacity reached? ────────────────┐
+                                            │                     │ YES
+                                            │ NO                  ▼
+                                            ▼             ┌──────────────────────┐
+               ┌──────────────────────────────────────┐    │ Suggest Other Slots │
+               │ Show Available Slots for that Doctor │    │ (if any available)  │
+               └──────────────────┬───────────────────┘    └──────────────────────┘
+                                   │                             ▲
+                                   ▼                             │
+                      ┌──────────────────────────┐               │
+                      │ User Selects Slot Number │◄──────────────┘
+                      └───────────┬──────────────┘
+                                  │
+                                  ▼
+                   ┌──────────────────────────────────┐
+                   │ Ask Name → Email → Confirm? (yes) │
+                   └──────────────────┬────────────────┘
+                                      │
+                                      ▼
+        ┌──────────────────────────────────────────────────────────┐
+        │ Append Row to Doctor's Google Sheet                       │
+        │ (timestamp, hospital, dept, doctor, slot, name, etc.)     │
+        └──────────────────┬───────────────────────────────────────┘
+                           │
+                           ▼
+        ┌──────────────────────────────────────────────────────────┐
+        │ Send Confirmation Message From THIS DOCTOR’s WhatsApp     │
+        │ number using (token + phone_id)                           │
+        └──────────────────────────────────────────────────────────┘
+
+
+==================================================================
+                 ❌ CANCEL FLOW (User types "cancel")
+==================================================================
+
+                    ┌───────────────────────────┐
+                    │ User enters name & phone   │
+                    └──────────────┬────────────┘
+                                   ▼
+                    ┌───────────────────────────┐
+                    │ Search ALL doctors' sheets │
+                    │ (find matching row)        │
+                    └──────────────┬────────────┘
+                                   │
+                      FOUND?       │        NOT FOUND?
+                        │          │               │
+                        ▼          │               ▼
+         ┌───────────────────────────────┐    ┌──────────────────┐
+         │ Update status = "Cancelled"   │    │ Reply "No match" │
+         └──────────────┬────────────────┘    └──────────────────┘
+                        │
+                        ▼
+         ┌───────────────────────────────────────┐
+         │ Send Cancel Message FROM THE DOCTOR    │
+         └───────────────────────────────────────┘
+
+
+
+==================================================================
+              🔍 FETCH FLOW (User: "My Appointment")
+==================================================================
+
+                  ┌──────────────────────────┐
+                  │ Ask name + phone number   │
+                  └─────────────┬────────────┘
+                                ▼
+                ┌────────────────────────────────────┐
+                │ Search ALL Doctors’ Sheets          │
+                │ find matching name+phone row        │
+                └───────────────┬────────────────────┘
+                                │
+                      FOUND?    │    NOT FOUND?
+                          │     │           │
+                          ▼     │           ▼
+        ┌─────────────────────────────┐   ┌──────────────────────┐
+        │ Reply Full Appointment Info │   │ Reply "No appointment"│
+        └─────────────────────────────┘   └──────────────────────┘
+
+
+==================================================================
+                     🔥 FINAL ARCHITECTURE SUMMARY
+==================================================================
+
+ WEBHOOK URL  → SAME for ALL Doctors  
+ DOCTOR TOKENS → DIFFERENT for each  
+ DOCTOR PHONE_ID → DIFFERENT for each  
+ GOOGLE SHEET → DIFFERENT for each  
+ SLOT SYSTEM → Separate  
+ VISITING HOURS → Separate  
+ MESSAGE SENDER → Doctor-specific  
