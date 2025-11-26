@@ -1,0 +1,7 @@
+Flask
+python-dotenv
+gspread
+oauth2client
+requests
+openai
+gunicorn
